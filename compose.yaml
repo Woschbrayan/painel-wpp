@@ -1,0 +1,23 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    environment:
+      APP_NAME: Painel WPP
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:-}
+      APP_URL: http://localhost:${APP_PORT:-8080}
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /data/database.sqlite
+      WPP_DRIVER: ${WPP_DRIVER:-demo}
+      WPP_API_URL: ${WPP_API_URL:-}
+      WPP_API_KEY: ${WPP_API_KEY:-}
+    volumes:
+      - app-data:/data
+    restart: unless-stopped
+
+volumes:
+  app-data:

@@ -1,38 +1,41 @@
-<x-app-layout>
-    <x-slot name="header">
-        <div style="display: flex; align-items: center; gap: 10px;">
-            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" style="color: #4F46E5;">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-            <h2 style="font-size: 24px; font-weight: bold; color: #1F2937;">Perfil</h2>
-        </div>
-    </x-slot>
+<x-app-layout :title="__('My account')">
+    @if (session('status') === 'profile-updated' || session('status') === 'password-updated')
+        <x-alert>{{ __('Saved.') }}</x-alert>
+    @endif
 
-    <div style="padding: 48px 0;">
-        <div style="max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+    <div class="max-w-2xl space-y-6">
+        <section class="panel p-4 sm:p-6">
+            <h2 class="mb-5 text-lg font-semibold">{{ __('Profile information') }}</h2>
+            <form class="space-y-5" method="POST" action="{{ route('profile.update') }}">
+                @csrf
+                @method('PATCH')
+                <x-field name="name" :label="__('Name')" :value="$user->name" required autocomplete="name" />
+                <x-field name="email" type="email" :label="__('Email')" :value="$user->email" required autocomplete="username" />
+                <button class="btn btn-primary" type="submit" data-loading="{{ __('Please wait…') }}">{{ __('Save') }}</button>
+            </form>
+        </section>
 
-            {{-- Informações do Perfil --}}
-            <div style="background: #fff; padding: 32px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-                <div style="max-width: 640px;">
-                    @include('profile.partials.update-profile-information-form')
-                </div>
-            </div>
+        <section class="panel p-4 sm:p-6">
+            <h2 class="mb-5 text-lg font-semibold">{{ __('Change password') }}</h2>
+            <form class="space-y-5" method="POST" action="{{ route('password.update') }}">
+                @csrf
+                @method('PUT')
+                <x-field name="current_password" type="password" :label="__('Current password')" bag="updatePassword" required autocomplete="current-password" />
+                <x-field name="password" id="new_password" type="password" :label="__('New password')" bag="updatePassword" required autocomplete="new-password" />
+                <x-field name="password_confirmation" type="password" :label="__('Confirm password')" bag="updatePassword" required autocomplete="new-password" />
+                <button class="btn btn-primary" type="submit" data-loading="{{ __('Please wait…') }}">{{ __('Save password') }}</button>
+            </form>
+        </section>
 
-            {{-- Alterar Senha --}}
-            <div style="background: #fff; padding: 32px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-                <div style="max-width: 640px;">
-                    @include('profile.partials.update-password-form')
-                </div>
-            </div>
-
-            {{-- Excluir Conta --}}
-            <div style="background: #fff; padding: 32px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-                <div style="max-width: 640px;">
-                    @include('profile.partials.delete-user-form')
-                </div>
-            </div>
-
-        </div>
+        <section class="panel p-4 sm:p-6">
+            <h2 class="text-lg font-semibold">{{ __('Delete account') }}</h2>
+            <p class="mb-5 mt-1 text-sm text-stone-600">{{ __('Your account will be permanently deleted. This cannot be undone.') }}</p>
+            <form class="space-y-5" method="POST" action="{{ route('profile.destroy') }}">
+                @csrf
+                @method('DELETE')
+                <x-field name="password" id="delete_password" type="password" :label="__('Type your password to confirm')" bag="userDeletion" required autocomplete="current-password" />
+                <button class="btn btn-danger" type="submit" data-loading="{{ __('Please wait…') }}">{{ __('Delete account') }}</button>
+            </form>
+        </section>
     </div>
 </x-app-layout>

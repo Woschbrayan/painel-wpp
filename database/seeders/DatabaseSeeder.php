@@ -3,21 +3,27 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * Creates the public demo accounts. They use a well-known password, so
+     * they are only created while the demo driver is active.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        if (config('whatsapp.driver') !== 'demo') {
+            $this->command?->warn('Demo accounts skipped: WPP_DRIVER is not "demo".');
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+            return;
+        }
+
+        foreach (['admin' => true, 'operator' => false] as $name => $isAdmin) {
+            $user = User::firstOrNew(['email' => "{$name}@example.com"]);
+            $user->fill(['name' => 'Demo '.ucfirst($name), 'password' => 'password']);
+            $user->is_admin = $isAdmin;
+            $user->save();
+        }
     }
 }

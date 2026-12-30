@@ -8,13 +8,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
-use App\Models\User;
 
 class ProfileController extends Controller
 {
     /**
-     * Exibe o formulário de edição do perfil do usuário autenticado.
-     * Rota esperada: /dashboard/perfil
+     * Show the authenticated user's own profile form.
      */
     public function edit(Request $request): View
     {
@@ -24,14 +22,12 @@ class ProfileController extends Controller
     }
 
     /**
-     * Atualiza os dados do perfil do usuário autenticado.
+     * Update the authenticated user's own profile.
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        // Preenche os campos validados
         $request->user()->fill($request->validated());
 
-        // Caso o e-mail tenha sido alterado, remove a verificação
         if ($request->user()->isDirty('email')) {
             $request->user()->email_verified_at = null;
         }
@@ -42,43 +38,27 @@ class ProfileController extends Controller
     }
 
     /**
-     * Exclui permanentemente a conta do usuário autenticado.
+     * Permanently delete the authenticated user's account.
      */
     public function destroy(Request $request): RedirectResponse
     {
-        // Valida a senha atual para segurança
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current_password'],
         ]);
 
         $user = $request->user();
 
-        Auth::logout(); // Encerra a sessão
+        if ($user->isLastAdmin()) {
+            return to_route('profile.edit')->with('error', __('The last administrator cannot delete their account.'));
+        }
 
-        $user->delete(); // Deleta o usuário
+        Auth::logout();
+
+        $user->delete();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return Redirect::to('/');
-    }
-
-    /**
-     * Lista todos os usuários (para área administrativa).
-     * Rota esperada: /dashboard/usuarios
-     */
-    public function list(): View
-    {
-        $users = User::all();
-        return view('profile.index', compact('users'));
-    }
-
-    /**
-     * Formulário de edição de outro usuário (admin).
-     * Rota esperada: /dashboard/usuarios/{user}/editar
-     */
-    public function editUser(User $user): View
-    {
-        return view('profile.edit', ['user' => $user]);
     }
 }
