@@ -2,94 +2,54 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Services\WppApiService;
+use App\Http\Requests\StoreInstanceRequest;
+use App\Services\WhatsApp\WhatsAppGateway;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class InstanceController extends Controller
 {
-    /**
-     * Lista todas as instâncias disponíveis.
-     * Rota: /dashboard/instancias
-     */
-    public function index(WppApiService $wpp)
-    {
-        $instances = $wpp->listInstances();
+    public function __construct(private readonly WhatsAppGateway $whatsapp) {}
 
-        return view('instances.index', compact('instances'));
+    public function index(): View
+    {
+        return view('instances.index', ['instances' => $this->whatsapp->instances()]);
     }
 
-    /**
-     * Exibe o QR Code da instância.
-     * Rota: /dashboard/instancias/{key}/qr
-     */
-    public function qr($key, WppApiService $wpp)
+    public function store(StoreInstanceRequest $request): RedirectResponse
     {
-        $qrcode = $wpp->getQrCode($key);
+        $this->whatsapp->createInstance($request->validated('name'), $request->webhookUrl());
+
+        return to_route('instances.index')->with('success', __('Instance created.'));
+    }
+
+    public function connect(string $key): RedirectResponse
+    {
+        // The QR code is flashed so refreshing the page never reconnects.
+        return to_route('instances.qr', $key)->with('qrcode', $this->whatsapp->connect($key));
+    }
+
+    public function qr(string $key): View
+    {
+        $qrCode = session('qrcode') ?? $this->whatsapp->qrCode($key);
 
         return view('instances.qr', [
             'instanceKey' => $key,
-            'qrcode' => $qrcode
+            'qrCode' => is_string($qrCode) && str_starts_with($qrCode, 'data:image/') ? $qrCode : null,
         ]);
     }
 
-    /**
-     * Força a conexão da instância e retorna novo QR Code.
-     * Rota: /dashboard/instancias/{key}/connect
-     */
-    public function connect($key, WppApiService $wpp)
+    public function logout(string $key): RedirectResponse
     {
-        $qrcode = $wpp->connectInstance($key);
+        $this->whatsapp->logout($key);
 
-        return view('instances.connect', [
-            'instanceKey' => $key,
-            'qrcode' => $qrcode
-        ]);
+        return to_route('instances.index')->with('success', __('Instance disconnected.'));
     }
 
-    /**
-     * Cria uma nova instância com ou sem webhook.
-     * Rota: POST /dashboard/instances
-     */
-    public function store(Request $request, WppApiService $wpp)
+    public function destroy(string $key): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string',
-            'webhook' => 'nullable|boolean',
-            'webhookUrl' => 'nullable|url',
-        ]);
+        $this->whatsapp->delete($key);
 
-        $name = $validated['name'];
-        $webhook = $request->has('webhook');
-        $webhookUrl = $validated['webhookUrl'] ?? null;
-
-        $success = $wpp->createInstance($name, $webhook, $webhookUrl);
-
-        if ($success) {
-            return redirect()->route('instances.index')->with('success', 'Instância criada com sucesso!');
-        }
-
-        return back()->withErrors(['error' => 'Erro ao criar instância.']);
-    }
-
-    /**
-     * Desconecta (faz logout) da instância.
-     * Rota: DELETE /dashboard/instances/logout/{name}
-     */
-    public function logout($name, WppApiService $wpp)
-    {
-        $success = $wpp->logoutInstance($name);
-
-        return response()->json(['success' => $success]);
-    }
-
-    /**
-     * Remove a instância permanentemente.
-     * Rota: DELETE /dashboard/instances/delete/{name}
-     */
-    public function destroy($name, WppApiService $wpp)
-    {
-        $success = $wpp->deleteInstance($name);
-
-        return response()->json(['success' => $success]);
+        return to_route('instances.index')->with('success', __('Instance deleted.'));
     }
 }

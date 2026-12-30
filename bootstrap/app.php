@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Middleware\SetLocale;
+use App\Services\WhatsApp\WhatsAppException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -11,8 +14,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->web(append: [SetLocale::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->render(function (WhatsAppException $e, Request $request) {
+            // Failed commands return to the form; failed pages keep the menu.
+            return $request->isMethod('GET')
+                ? response()->view('errors.whatsapp', ['message' => $e->userMessage()], 502)
+                : back()->withInput($request->except('file'))->with('error', $e->userMessage());
+        });
     })->create();

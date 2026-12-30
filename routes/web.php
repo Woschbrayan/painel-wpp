@@ -1,62 +1,63 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\InstanceController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\MessageController;
 use App\Http\Controllers\GroupController;
+use App\Http\Controllers\InstanceController;
 use App\Http\Controllers\LabelController;
-use App\Http\Controllers\ProfileWppController;
+use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\MessageController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\WhatsAppProfileController;
+use Illuminate\Support\Facades\Route;
 
-// Redireciona raiz para login do painel
-Route::redirect('/', '/dashboard/login');
+Route::redirect('/', '/dashboard');
+Route::put('locale', [LocaleController::class, 'update'])->name('locale.update');
 
-// Prefixa tudo com /dashboard
 Route::prefix('dashboard')->group(function () {
-
-    // Dashboard principal (após login)
-    Route::get('/', [DashboardController::class, 'index'])
-        ->middleware(['auth', 'verified'])
-        ->name('dashboard');
-
-    // Autenticado
     Route::middleware('auth')->group(function () {
+        Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-        /** -------------------- PERFIL DO USUÁRIO -------------------- */
-        Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-        Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-        Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+        Route::controller(ProfileController::class)->prefix('profile')->name('profile.')->group(function () {
+            Route::get('/', 'edit')->name('edit');
+            Route::patch('/', 'update')->name('update');
+            Route::delete('/', 'destroy')->name('destroy');
+        });
 
-        /** -------------------- INSTÂNCIAS -------------------- */
-        Route::get('/instancias', [InstanceController::class, 'index'])->name('instances.index');
-        Route::post('/instances', [InstanceController::class, 'store'])->name('instances.store');
-        Route::get('/instancias/{key}/qr', [InstanceController::class, 'qr'])->name('instances.qr');
-        Route::get('/instancias/{key}/connect', [InstanceController::class, 'connect'])->name('instances.connect');
-        Route::delete('/instances/logout/{name}', [InstanceController::class, 'logout'])->name('instances.logout');
-        Route::delete('/instances/delete/{name}', [InstanceController::class, 'destroy'])->name('instances.destroy');
+        Route::controller(InstanceController::class)->prefix('instances')->name('instances.')->group(function () {
+            Route::get('/', 'index')->name('index');
 
-        /** -------------------- CONTATOS, GRUPOS, RÓTULOS -------------------- */
-        Route::get('/contatos', [ContactController::class, 'index'])->name('contacts.index');
-        Route::get('/grupos', [GroupController::class, 'index'])->name('groups.index');
-        Route::get('/rotulos', [LabelController::class, 'index'])->name('labels.index');
+            Route::middleware('can:manage-instances')->group(function () {
+                Route::post('/', 'store')->name('store');
+                Route::get('{key}/qr', 'qr')->name('qr');
+                Route::post('{key}/connect', 'connect')->name('connect');
+                Route::post('{key}/logout', 'logout')->name('logout');
+                Route::delete('{key}', 'destroy')->name('destroy');
+            });
+        });
 
-        /** -------------------- MENSAGENS -------------------- */
-        Route::get('/mensagens', [MessageController::class, 'form'])->name('messages.form');
-        Route::post('/mensagens/enviar', [MessageController::class, 'send'])->name('messages.send');
+        Route::get('contacts', [ContactController::class, 'index'])->name('contacts.index');
+        Route::get('groups', [GroupController::class, 'index'])->name('groups.index');
+        Route::get('labels', [LabelController::class, 'index'])->name('labels.index');
+        Route::get('whatsapp-profile', [WhatsAppProfileController::class, 'show'])->name('whatsapp-profile.show');
 
-        /** -------------------- PERFIL WHATSAPP -------------------- */
-        Route::get('/profileWpp', [ProfileWppController::class, 'index'])->name('profileWpp.index');
+        Route::get('messages', [MessageController::class, 'create'])->name('messages.create');
+        Route::post('messages', [MessageController::class, 'store'])->middleware('throttle:messages')->name('messages.store');
 
-        /** -------------------- USUÁRIOS (ADMINISTRAÇÃO) -------------------- */
-        Route::get('/usuarios', [ProfileController::class, 'list'])->name('users.index');
-        Route::get('/usuarios/novo', function () {
-            return view('auth.register');
-        })->name('users.create');
-        Route::get('/usuarios/{user}/editar', [ProfileController::class, 'editUser'])->name('users.edit');
+        Route::resource('users', UserController::class)
+            ->except(['show', 'destroy'])
+            ->middleware('can:manage-users');
+
+        // Bookmarks from the previous Portuguese URLs keep working.
+        Route::redirect('instancias', '/dashboard/instances');
+        Route::redirect('contatos', '/dashboard/contacts');
+        Route::redirect('grupos', '/dashboard/groups');
+        Route::redirect('rotulos', '/dashboard/labels');
+        Route::redirect('mensagens', '/dashboard/messages');
+        Route::redirect('profileWpp', '/dashboard/whatsapp-profile');
+        Route::redirect('usuarios', '/dashboard/users');
     });
 
-    // Rotas de autenticação (login, register, etc)
-    require __DIR__ . '/auth.php';
+    require __DIR__.'/auth.php';
 });

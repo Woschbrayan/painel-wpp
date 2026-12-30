@@ -2,30 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\WppApiService;
+use App\Services\WhatsApp\WhatsAppGateway;
+use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    /**
-     * Exibe o painel principal com status das instâncias.
-     * Rota: /dashboard
-     */
-    public function index(WppApiService $wpp)
+    public function index(WhatsAppGateway $whatsapp): View
     {
-        // 🔹 Busca todas as instâncias do painel
-        $instances = $wpp->listInstances();
+        $instances = $whatsapp->instances();
+        $connected = $instances->where('connected', true)->count();
 
-        // 🔹 Contagem geral
-        $total = count($instances);
-        $conectadas = collect($instances)->where('phone_connected', true)->count();
-        $desconectadas = $total - $conectadas;
-
-        // 🔹 Renderiza a view com os dados
-        return view('dashboard', compact(
-            'instances',
-            'total',
-            'conectadas',
-            'desconectadas'
-        ));
+        return view('dashboard', [
+            'instances' => $instances,
+            'total' => $instances->count(),
+            'connected' => $connected,
+            'disconnected' => $instances->count() - $connected,
+        ]);
     }
 }
